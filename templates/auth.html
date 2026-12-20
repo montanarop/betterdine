@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Betterdine — Login or Register</title>
+  <meta property="og:title" content="Betterdine" />
+  <meta property="og:description" content="Post daily WhatsApp status updates and earn per view." />
+  <meta property="og:type" content="website" />
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f6f5; margin: 0; padding: 20px; color: #162420; }
+    .card { max-width: 420px; margin: 24px auto; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+    .brand { margin-bottom: 10px; }
+    h1 { margin: 0 0 6px; color: #0f4c45; font-size: 1.5rem; }
+    p.sub { margin: 0 0 18px; color: #5c6b67; font-size: .92rem; }
+    .alert { background: #fff3cd; color: #664d03; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: .9rem; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin: 10px 0 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d0d8d5; border-radius: 8px; font-size: .95rem; }
+    button { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 8px; background: #0f4c45; color: #fff; font-weight: 600; font-size: .95rem; cursor: pointer; }
+    button.secondary { background: #e8efed; color: #0f4c45; }
+    hr { border: none; border-top: 1px solid #e6ecea; margin: 22px 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="Betterdine" height="38" />
+    </div>
+    <h1>Betterdine</h1>
+    <p class="sub">Post daily WhatsApp status updates between 6:00 AM – 6:30 AM and earn per view.</p>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="alert">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <h3>Create Account</h3>
+    <form method="POST" action="{{ url_for('register') }}">
+      <label for="full_name">Full Name</label>
+      <input id="full_name" name="full_name" type="text" placeholder="e.g. Brian Rob" required />
+
+      <label for="reg_phone">Phone Number (M-Pesa)</label>
+      <input id="reg_phone" name="phone" type="tel" placeholder="07XXXXXXXX" required />
+
+      <label for="reg_password">Password</label>
+      <input id="reg_password" name="password" type="password" placeholder="Create password" required />
+
+      <label for="referred_by">Referral Code (Optional)</label>
+      <input id="referred_by" name="referred_by" type="text" value="{{ pending_ref }}" placeholder="e.g. BD7A9F" />
+
+      <button type="submit">Register &amp; Enter Dashboard</button>
+    </form>
+
+    <hr />
+
+    <h3>Already have an account? Login</h3>
+    <form method="POST" action="{{ url_for('login') }}">
+      <label for="login_phone">Phone Number</label>
+      <input id="login_phone" name="phone" type="tel" placeholder="07XXXXXXXX" required />
+
+      <label for="login_password">Password</label>
+      <input id="login_password" name="password" type="password" placeholder="Enter password" required />
+
+      <button type="submit" class="secondary">Login</button>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Betterdine — Dashboard</title>
+  <meta property="og:title" content="Betterdine" />
+  <meta property="og:description" content="Post daily WhatsApp status updates and earn per view." />
+  <meta property="og:type" content="website" />
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f6f5; margin: 0; padding: 14px; color: #162420; }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .header { background: #0f4c45; color: #fff; padding: 18px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .header-logo { background: #fff; padding: 4px 8px; border-radius: 8px; display: inline-block; margin-bottom: 6px; }
+    .header h2 { margin: 0; font-size: 1.2rem; }
+    .header small { opacity: .85; }
+    .logout { color: #fff; text-decoration: none; font-size: .85rem; background: rgba(255,255,255,.15); padding: 6px 10px; border-radius: 8px; }
+    .card { background: #fff; border-radius: 14px; padding: 18px; margin-top: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.05); }
+    .alert { background: #e6f4f1; color: #0f4c45; padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: .9rem; font-weight: 500; }
+    .balance { font-size: 2rem; font-weight: 800; margin: 6px 0; color: #0f4c45; }
+    .row { display: flex; gap: 10px; margin-top: 12px; }
+    .btn { flex: 1; padding: 11px; border: none; border-radius: 8px; background: #0f4c45; color: #fff; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; display: inline-block; }
+    .btn.light { background: #e8efed; color: #0f4c45; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin: 10px 0 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #d0d8d5; border-radius: 8px; }
+    .locked { background: #fff8e6; border: 1px solid #ffe08a; }
+    .paybox { background: #ffffff; border: 1px solid #e2c985; border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .paybox p { margin: 4px 0; font-size: .92rem; }
+    .muted { color: #5c6b67; font-size: .84rem; }
+    .status-pill { display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #fff3cd; color: #664d03; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
+    td, th { padding: 8px 4px; border-bottom: 1px solid #eef2f1; text-align: left; }
+    td:last-child, th:last-child { text-align: right; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="header-logo">
+          <img src="{{ url_for('static', filename='logo.svg') }}" alt="Betterdine" height="28" />
+        </div>
+        <h2>Welcome to Betterdine</h2>
+        <small>{{ user.full_name }} &middot; {% if tier_info %}{{ tier_info.label }} (KSh {{ tier_info.per_view }}/view){% else %}Not Activated{% endif %}</small>
+      </div>
+      <a class="logout" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="alert">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card">
+      <div class="muted">TOTAL BALANCE</div>
+      <div class="balance">KSh {{ "{:,.0f}".format(user.total_balance) }}</div>
+      {% if user.require_referral_gate and user.referrals_since_payout < 1 %}
+        <div class="status-pill">Refer 1 person to withdraw</div>
+      {% else %}
+        <div class="muted">Referral gate status is controlled by admin.</div>
+      {% endif %}
+      <div class="row">
+        <form method="POST" action="{{ url_for('withdraw') }}" style="flex:1;">
+          <button class="btn" type="submit" style="width:100%;">Withdraw</button>
+        </form>
+        <button class="btn light" type="button" onclick="copyRef()">Refer &amp; Earn</button>
+      </div>
+      <p class="muted" style="margin-bottom:0;">No transaction fee &middot; Takes less than 5 minutes to your phone.</p>
+    </div>
+
+    {% if not user.is_activated %}
+    <div class="card locked">
+      <h3 style="margin-top:0;">Activate Your Account</h3>
+      {% if user.pending_tier %}
+        <div class="status-pill">Pending Admin Verification ({{ pending_tier_info.label if pending_tier_info else user.pending_tier }}, Ref: {{ user.payment_ref or "none" }})</div>
+      {% endif %}
+      <p class="muted">Tap a tier to update the Paybill amount automatically.</p>
+
+      <form method="POST" action="{{ url_for('request_activation') }}">
+        <label for="tier">Select Tier</label>
+        <select id="tier" name="tier" required onchange="updatePaybox()">
+          {% for key, t in tiers.items() %}
+            <option
+              value="{{ key }}"
+              data-label="{{ t.label }}"
+              data-fee="{{ t.fee }}"
+              {% if key == default_tier_key %}selected{% endif %}
+            >
+              {{ t.label }} — Fee: KSh {{ t.fee }} | KSh {{ t.per_view }}/view | Refer: KSh {{ t.referral_bonus }}
+            </option>
+          {% endfor %}
+        </select>
+
+        <div class="paybox">
+          <div id="payHeading" class="muted" style="font-weight:700; color:#0f4c45;">PAYMENT INSTRUCTIONS</div>
+          <p><strong>Paybill Number:</strong> {{ payment.paybill }}</p>
+          <p><strong>Account Number:</strong> {{ payment.account_number }}</p>
+          <p><strong>Account Name:</strong> {{ payment.account_name }}</p>
+          <p><strong>Amount:</strong> <span id="payAmount">KSh 350</span></p>
+        </div>
+
+        <label for="payment_ref">M-Pesa Code / Reference (Optional)</label>
+        <input id="payment_ref" name="payment_ref" type="text" value="{{ user.payment_ref or '' }}" placeholder="e.g. T12ABC345" />
+        <button class="btn" type="submit" style="width:100%; margin-top:12px;">I Have Paid — Submit for Admin Approval</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3 style="margin-top:0;">Daily WhatsApp Status Task</h3>
+      <p class="muted">Post daily 6:00 AM – 6:30 AM. Submit screenshot and total views before midnight.</p>
+      <form method="POST" action="{{ url_for('submit_views') }}" enctype="multipart/form-data">
+        <label for="views_claimed">Enter Number of Views</label>
+        <input id="views_claimed" name="views_claimed" type="number" min="1" placeholder="e.g. 200" {% if not user.is_activated %}disabled{% endif %} required />
+
+        <label for="screenshot">Upload Status Screenshot</label>
+        <input id="screenshot" name="screenshot" type="file" accept="image/*" {% if not user.is_activated %}disabled{% endif %} required />
+
+        <button class="btn" type="submit" style="width:100%; margin-top:12px;" {% if not user.is_activated %}disabled{% endif %}>
+          Submit Task &amp; Add to Balance
+        </button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Refer &amp; Earn</h3>
+      <input id="refLink" type="text" value="{{ referral_link }}" readonly />
+      <p class="muted" style="margin-bottom:0;">Share this link. You earn your tier bonus immediately after they are activated.</p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Top 5 Earners Today</h3>
+      <table>
+        <thead>
+          <tr><th>Name (Tier &amp; Views)</th><th>Earnings</th></tr>
+        </thead>
+        <tbody>
+          {% for e in top_earners %}
+          <tr>
+            <td>{{ loop.index }}. {{ e.name }} ({{ e.tier }} &middot; {{ e.views }} views)</td>
+            <td>KSh {{ "{:,.0f}".format(e.earnings) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function updatePaybox() {
+      const sel = document.getElementById("tier");
+      if (!sel) return;
+      const opt = sel.options[sel.selectedIndex];
+      const label = opt.dataset.label || "";
+      const fee = Number(opt.dataset.fee || 0).toLocaleString();
+      document.getElementById("payHeading").textContent = `PAYMENT INSTRUCTIONS (${label.toUpperCase()} — KSh ${fee})`;
+      document.getElementById("payAmount").textContent = `KSh ${fee}`;
+    }
+    updatePaybox();
+
+    function copyRef() {
+      const input = document.getElementById("refLink");
+      input.select();
+      navigator.clipboard.writeText(input.value);
+      alert("Referral link copied!");
+    }
+  </script>
+</body>
+</html>
